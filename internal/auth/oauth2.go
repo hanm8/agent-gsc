@@ -17,11 +17,18 @@ import (
 	"golang.org/x/oauth2/google"
 )
 
+// EmbeddedClientID and EmbeddedClientSecret are set at build time via -ldflags.
+// Env vars GSC_CLIENT_ID / GSC_CLIENT_SECRET override them at runtime.
+var (
+	EmbeddedClientID     string
+	EmbeddedClientSecret string
+)
+
 func oauthConfig() (*oauth2.Config, error) {
-	clientID := os.Getenv("GSC_CLIENT_ID")
-	clientSecret := os.Getenv("GSC_CLIENT_SECRET")
+	clientID := firstNonEmpty(os.Getenv("GSC_CLIENT_ID"), EmbeddedClientID)
+	clientSecret := firstNonEmpty(os.Getenv("GSC_CLIENT_SECRET"), EmbeddedClientSecret)
 	if clientID == "" || clientSecret == "" {
-		return nil, errors.New("GSC_CLIENT_ID and GSC_CLIENT_SECRET env vars required for OAuth2 flow")
+		return nil, errors.New("OAuth2 credentials not configured — set GSC_CLIENT_ID and GSC_CLIENT_SECRET, or rebuild with embedded credentials")
 	}
 	return &oauth2.Config{
 		ClientID:     clientID,
@@ -115,6 +122,15 @@ func saveToken(configDir string, token *oauth2.Token) error {
 		return err
 	}
 	return os.WriteFile(path, data, 0600)
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 func openBrowser(url string) {
